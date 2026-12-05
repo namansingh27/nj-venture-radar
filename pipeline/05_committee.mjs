@@ -2,6 +2,7 @@
 import { db } from '../lib/supabase.js';
 import { committeeStartup } from '../lib/agents.js';
 import { inBatches } from '../lib/util.js';
+import { spendSummary } from '../lib/claude.js';
 
 const topArg = process.argv.indexOf('--top');
 const top = topArg > -1 ? Number(process.argv[topArg + 1]) : 10;
@@ -13,8 +14,8 @@ await inBatches(
   items,
   async (s) => {
     const r = await committeeStartup(s.id, (e) => console.log(`    [${e.agent}] ${e.text}`));
-    console.log(`  ${s.name}: ${r.verdict}`);
+    console.log(`  ${s.name}: ${r.verdict} | spend so far ${spendSummary()}`);
   },
   { size: 2, delayMs: 3000, label: 'committee' }
 );
-console.log('Done. Start the app: npm run dev');
+console.log(`Done. Committee spend ${spendSummary()}.`);

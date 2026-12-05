@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react';
 const VERDICT = { reach_out: 'Reach out now', watch: 'Watch', pass: 'Pass' };
 const uniq = (xs) => [...new Set(xs.filter(Boolean))].sort();
 
-export default function RankedList({ rows }) {
+export default function RankedList({ rows, initialCounty = '' }) {
   const [sector, setSector] = useState('');
-  const [county, setCounty] = useState('');
+  const [county, setCounty] = useState(initialCounty);
   const [windowF, setWindowF] = useState('');
   const [onlyUndiscovered, setOnlyUndiscovered] = useState(false);
 
@@ -21,6 +21,13 @@ export default function RankedList({ rows }) {
       (!windowF || r.score.raise_window === windowF) &&
       (!onlyUndiscovered || r.score.undiscovered)
   );
+
+  function clear() {
+    setSector('');
+    setCounty('');
+    setWindowF('');
+    setOnlyUndiscovered(false);
+  }
 
   return (
     <>
@@ -50,20 +57,20 @@ export default function RankedList({ rows }) {
           <input type="checkbox" checked={onlyUndiscovered} onChange={(e) => setOnlyUndiscovered(e.target.checked)} />
           Only undiscovered (grants or patents, no VC yet)
         </label>
-        <span className="muted small" style={{ paddingBottom: 8 }}>{shown.length} shown</span>
+        <span className="count muted small" aria-live="polite">{shown.length} of {rows.length} shown</span>
       </div>
 
       <div className="table-wrap">
-        <table>
+        <table className="ranked">
           <thead>
             <tr>
-              <th>#</th>
+              <th className="rank">#</th>
               <th>Startup</th>
-              <th>Sector</th>
-              <th>County</th>
-              <th>Score</th>
+              <th className="anchor score">Score</th>
+              <th className="anchor">Committee</th>
               <th>Likely raising</th>
-              <th>Committee</th>
+              <th className="col-sector">Sector</th>
+              <th className="col-county">County</th>
             </tr>
           </thead>
           <tbody>
@@ -76,19 +83,30 @@ export default function RankedList({ rows }) {
                   {r.score.undiscovered && <span className="tag">Undiscovered</span>}
                   <div className="desc">{r.description}</div>
                 </td>
-                <td>{r.sector || 'Unclassified'}</td>
-                <td>{r.county || 'Unknown'}</td>
-                <td className="score">{r.score.total}</td>
-                <td>
-                  <span className={`tag ${r.score.raise_window === '0 to 6 months' ? 'soon' : ''}`}>{r.score.raise_window}</span>
+                <td className="anchor score">{r.score.total}</td>
+                <td className="anchor verdict-cell">
+                  {r.committee
+                    ? <span className={`lamp ${r.committee.verdict}`}>{VERDICT[r.committee.verdict]}</span>
+                    : <span className="lamp none">Not reviewed</span>}
                 </td>
-                <td>{r.committee ? <span className={`tag ${r.committee.verdict}`}>{VERDICT[r.committee.verdict]}</span> : <span className="muted small">Not reviewed</span>}</td>
+                <td>
+                  {r.score.raise_window === '0 to 6 months'
+                    ? <span className="tag soon">{r.score.raise_window}</span>
+                    : <span className="tag plain">{r.score.raise_window}</span>}
+                </td>
+                <td className="quiet col-sector">{r.sector || 'Unclassified'}</td>
+                <td className="quiet col-county">{r.county || 'Unknown'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {!shown.length && <p className="muted">No startups match these filters. Clear a filter to see more.</p>}
+      {!shown.length && (
+        <div className="none-match">
+          <p>No startup matches these filters. Clearing them brings back all {rows.length}.</p>
+          <button type="button" className="ghost" onClick={clear}>Clear filters</button>
+        </div>
+      )}
     </>
   );
 }

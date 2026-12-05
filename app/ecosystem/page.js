@@ -10,6 +10,18 @@ const SIGNAL_TYPES = ['grant', 'patent', 'hiring', 'funding', 'customer'];
 
 export default async function Ecosystem() {
   const rows = await loadBoard();
+  if (!rows.length) {
+    return (
+      <div className="empty-state">
+        <h1>No ecosystem to map yet</h1>
+        <p className="lede">This page aggregates scored startups by county and sector. Nothing has been scored.</p>
+        <ol>
+          <li>Run <code>npm run pipeline</code> to seed and score New Jersey startups, then reload.</li>
+          <li>Or add companies by mandate with the <a href="/scout">Scout</a>.</li>
+        </ol>
+      </div>
+    );
+  }
   const signals = await fetchAll('signals', 'startup_id, type');
 
   // County aggregates
@@ -79,12 +91,13 @@ export default async function Ecosystem() {
 
         <section className="panel" aria-labelledby="counties-title">
           <h2 id="counties-title">Leading counties</h2>
-          <div className="table-wrap" style={{ border: 0 }}>
+          <p className="small muted">Select a county to see its startups in the ranked list.</p>
+          <div className="table-wrap bare">
             <table>
               <thead><tr><th>County</th><th>Startups</th><th>Avg score</th><th>Raising soon</th></tr></thead>
               <tbody>
                 {countyRank.map(([c, v]) => (
-                  <tr key={c}><td>{c}</td><td>{v.n}</td><td>{Math.round(v.sum / v.n)}</td><td>{v.soon}</td></tr>
+                  <tr key={c}><td><a href={`/?county=${encodeURIComponent(c)}`}>{c}</a></td><td className="num">{v.n}</td><td className="num">{Math.round(v.sum / v.n)}</td><td className="num">{v.soon}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -98,7 +111,7 @@ export default async function Ecosystem() {
           <div className="hbar" key={s}>
             <span>{s}</span>
             <span className="track"><i style={{ width: `${(100 * v.n) / maxSector}%` }} /></span>
-            <span className="small muted">{v.n}</span>
+            <span className="small muted num">{v.n}</span>
           </div>
         ))}
       </section>

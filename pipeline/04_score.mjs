@@ -2,6 +2,7 @@
 import { db } from '../lib/supabase.js';
 import { scoreStartup } from '../lib/agents.js';
 import { inBatches } from '../lib/util.js';
+import { spendSummary } from '../lib/claude.js';
 
 const { data: startups, error } = await db().from('startups').select('id, name');
 if (error) throw error;
@@ -14,4 +15,4 @@ await inBatches(
   },
   { size: 3, delayMs: 3000, label: 'score' }
 );
-console.log('Done. Next: npm run committee');
+console.log(`Done. Scoring spend ${spendSummary()}. Next: npm run committee`);

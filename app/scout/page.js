@@ -7,6 +7,11 @@ const EXAMPLES = [
   'Advanced manufacturing or materials companies with patents that are starting to hire sales',
 ];
 const WHO = { scout: 'Scout', skeptic: 'Skeptic', partner: 'Partner', system: 'System' };
+const ROSTER = [
+  ['scout', 'Searches NJ grant awards, patents and the web, then verifies each company is based here and operating.'],
+  ['skeptic', 'Looks for reasons not to invest and cites a source for every risk it flags.'],
+  ['partner', 'Weighs the case against the thesis and makes the call: reach out, watch or pass.'],
+];
 const VERDICT = { reach_out: 'Reach out now', watch: 'Watch', pass: 'Pass' };
 const SAVED = 'scout:lastRun';
 
@@ -75,14 +80,21 @@ export default function ScoutPage() {
   const candidates = events.filter((e) => e.kind === 'candidate').map((e) => e.data);
   const scores = Object.fromEntries(events.filter((e) => e.data?.total != null).map((e) => [e.data.id, e.data.total]));
   const verdicts = Object.fromEntries(events.filter((e) => e.kind === 'result').map((e) => [e.data.id, e.data.verdict]));
+  const active = [...events].reverse().find((e) => e.agent !== 'system')?.agent || 'scout';
+  const finished = !running && events.length > 0;
+  const wire = events.filter((e) => e.text);
 
   return (
     <>
       <h1>Tell the Scout what you’re looking for</h1>
       <p className="lede">
-        The Scout searches New Jersey federal grant awards, patents and the web for companies you don’t track yet.
-        The Skeptic then looks for reasons not to invest, and the Partner makes the call.
+        Three agents work in sequence on your mandate. Each one reports on the wire below as it goes.
       </p>
+      <div className="roster">
+        {ROSTER.map(([a, text]) => (
+          <div key={a} className={`a-${a}`}><b>{WHO[a]}</b>{text}</div>
+        ))}
+      </div>
 
       <section className="section panel scout-box" aria-label="Mandate">
         <label htmlFor="mandate" className="small muted">Mandate</label>
@@ -92,25 +104,32 @@ export default function ScoutPage() {
             <button key={ex} type="button" onClick={() => setMandate(ex)} disabled={running}>{ex}</button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div className="run-row">
           <button onClick={run} disabled={running || mandate.trim().length < 8}>{running ? 'Agents working' : 'Run Scout'}</button>
           {hasSaved && <button className="ghost" onClick={replay} disabled={running}>Replay last run</button>}
-          <span className="muted small">A live run takes one to two minutes.</span>
+          <span className="muted small">
+            {mandate.trim().length < 8 ? 'Describe a sector, stage or place in a few words to start.' : 'A live run takes one to two minutes.'}
+          </span>
         </div>
       </section>
 
       {(events.length > 0 || running) && (
         <div className="grid2">
-          <section className="panel" aria-labelledby="feed-title" aria-live="polite">
-            <h2 id="feed-title">What the agents are doing</h2>
-            <ul className="feed">
-              {events.map((e, i) => (
-                <li key={i} className={i === events.length - 1 ? 'new' : ''}>
-                  <span className={`who ${e.agent}`}>{WHO[e.agent] || e.agent}</span>
-                  <span style={e.kind === 'error' ? { color: 'var(--stop)' } : undefined}>{e.text}</span>
+          <section className="panel" aria-labelledby="feed-title">
+            <h2 id="feed-title">On the wire</h2>
+            <ul className="wire" aria-live="polite">
+              {wire.map((e, i) => (
+                <li key={i} className={`a-${e.agent} k-${e.kind}${i === wire.length - 1 ? ' new' : ''}`}>
+                  <span className="who">{WHO[e.agent] || e.agent}</span>
+                  <span className="what">{e.text}</span>
                 </li>
               ))}
-              {running && <li><span className="who system">System</span><span className="muted">Working…</span></li>}
+              {running && (
+                <li className={`a-${active} waiting`}>
+                  <span className="who">{WHO[active]}</span>
+                  <span className="what">{wire.length ? 'Working on the next step.' : 'Reading the mandate.'}</span>
+                </li>
+              )}
             </ul>
             <div ref={feedEnd} />
           </section>
@@ -118,19 +137,29 @@ export default function ScoutPage() {
           <section className="panel" aria-labelledby="found-title">
             <h2 id="found-title">New companies</h2>
             {candidates.length ? (
-              <ul className="plain">
+              <ul className="plain found">
                 {candidates.map((c) => (
-                  <li key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-                    <a href={`/startup/${c.id}`} style={{ fontWeight: 600 }}>{c.name}</a>
-                    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      {scores[c.id] != null && <strong>{scores[c.id]}/100</strong>}
-                      {verdicts[c.id] ? <span className={`tag ${verdicts[c.id]}`}>{VERDICT[verdicts[c.id]]}</span> : <span className="muted small">Committee reviewing</span>}
+                  <li key={c.id}>
+                    <a href={`/startup/${c.id}`}>{c.name}</a>
+                    <span className="reading-mini">
+                      {scores[c.id] != null && <span className="pts">{scores[c.id]}</span>}
+                      {verdicts[c.id]
+                        ? <span className={`lamp ${verdicts[c.id]}`}>{VERDICT[verdicts[c.id]]}</span>
+                        : <span className="lamp none">{running ? 'In committee' : 'No verdict'}</span>}
                     </span>
                   </li>
                 ))}
               </ul>
+            ) : finished ? (
+              <div className="empty">
+                <p>The Scout found no new New Jersey companies for this mandate.</p>
+                <p className="small muted">Broaden the sector, drop the stage requirement, or name a nearby region, then run again.</p>
+              </div>
             ) : (
-              <p className="muted">Companies appear here as the Scout verifies them.</p>
+              <div className="empty">
+                <p>Nothing verified yet.</p>
+                <p className="small muted">A company appears here only after the Scout confirms it is based in New Jersey and still operating, usually a minute in.</p>
+              </div>
             )}
           </section>
         </div>
